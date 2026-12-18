@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/internal/fieldname"
 	"github.com/gofiber/utils/v2"
 )
 
@@ -45,7 +46,8 @@ func New(config ...Config) fiber.Handler {
 		if sunset != "" {
 			c.Set(fiber.HeaderSunset, sunset)
 		}
-		if missing := missingLinks(c.Response().Header.PeekAll(fiber.HeaderLink), links, parts); len(missing) > 0 {
+		respHeader := &c.Response().Header
+		if missing := missingLinks(fieldname.Lines(respHeader, fiber.HeaderLink, fieldname.Canonical(respHeader)), links, parts); len(missing) > 0 {
 			// c.Links may rewrite its arguments in a custom Ctx, and links is shared
 			// by every request (see vary in middleware/cors).
 			if dc, ok := c.(*fiber.DefaultCtx); ok {

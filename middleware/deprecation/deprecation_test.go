@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -465,4 +466,18 @@ func Benchmark_Deprecation_ExistingLink(b *testing.B) {
 	require.Equal(b, sunsetValue, string(fctx.Response.Header.Peek(fiber.HeaderSunset)))
 	require.Equal(b, `</next>; rel="next",<https://example.com/deprecation>; rel="deprecation"`,
 		string(fctx.Response.Header.Peek(fiber.HeaderLink)))
+}
+
+func Test_Deprecation_DisableHeaderNormalizing_NoDuplicateLink(t *testing.T) {
+	t.Parallel()
+	app := fiber.New(fiber.Config{DisableHeaderNormalizing: true})
+	app.Use(func(c fiber.Ctx) error {
+		c.Set("link", `<https://example.com/d>; rel="deprecation"`)
+		return c.Next()
+	})
+	app.Use(New(Config{Link: "https://example.com/d", SunsetLink: "https://example.com/s"}))
+	app.Get("/", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusNoContent) })
+
+	resp := apptest.Do(t, app, "/")
+	require.Equal(t, 1, strings.Count(resp.Header.Get(fiber.HeaderLink), `rel="deprecation"`))
 }
