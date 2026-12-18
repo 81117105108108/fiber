@@ -53,7 +53,7 @@ func followRedirects(cli *fasthttp.Client, req *fasthttp.Request, resp *fasthttp
 		if redirects >= maxRedirects {
 			return fasthttp.ErrTooManyRedirects
 		}
-		location := resp.Header.Peek(fiber.HeaderLocation)
+		location := fieldname.First(&resp.Header, fiber.HeaderLocation, fieldname.Canonical(&resp.Header))
 		if len(location) == 0 {
 			return fasthttp.ErrMissingLocation
 		}

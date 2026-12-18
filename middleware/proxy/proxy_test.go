@@ -3720,3 +3720,43 @@ func Test_Proxy_MaxForwardsSpellingLimit(t *testing.T) {
 		}
 	}
 }
+
+func Test_Proxy_DoRedirects_LowercaseLocation(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer func() { require.NoError(t, ln.Close()) }()
+
+	go func() {
+		for range 2 {
+			conn, acceptErr := ln.Accept()
+			if acceptErr != nil {
+				return
+			}
+			buf := make([]byte, 1024)
+			n, readErr := conn.Read(buf)
+			if readErr == nil && strings.Contains(string(buf[:n]), "GET /start ") {
+				_, writeErr := conn.Write([]byte("HTTP/1.1 302 Found\r\nlocation: /final\r\nContent-Length: 0\r\n\r\n"))
+				_ = writeErr
+			} else if readErr == nil {
+				_, writeErr := conn.Write([]byte("HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nfinal"))
+				_ = writeErr
+			}
+			_ = conn.Close() //nolint:errcheck // best-effort test server close
+		}
+	}()
+
+	app := fiber.New()
+	app.Get("/start", func(c fiber.Ctx) error {
+		return DoRedirects(c, "http://"+ln.Addr().String()+"/start", 3, &fasthttp.Client{DisableHeaderNamesNormalizing: true})
+	})
+	apptest.ExpectBody(t, app, "/start", fiber.StatusOK, "final")
+}
+
+func Test_Proxy_UpstreamBody_CloseIdempotent(t *testing.T) {
+	t.Parallel()
+	resp := fasthttp.AcquireResponse()
+	b := &upstreamBody{upstream: resp}
+	require.NoError(t, b.Close())
+	require.NoError(t, b.Close())
+}

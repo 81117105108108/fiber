@@ -125,7 +125,10 @@ func (b *upstreamBody) Read(p []byte) (int, error) {
 }
 
 func (b *upstreamBody) Close() error {
-	fasthttp.ReleaseResponse(b.upstream)
+	if b.upstream != nil {
+		fasthttp.ReleaseResponse(b.upstream)
+		b.upstream = nil
+	}
 	return nil
 }
 
