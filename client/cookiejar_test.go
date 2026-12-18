@@ -2518,3 +2518,27 @@ func Test_CookieJar_NormalizedHostPaths(t *testing.T) {
 		})
 	}
 }
+
+func Test_CookieJar_TrailingDotCrossDomainRejected(t *testing.T) {
+	t.Parallel()
+	for _, domain := range []string{"bank.example."} {
+		t.Run(domain, func(t *testing.T) {
+			t.Parallel()
+			jar := AcquireCookieJar()
+			defer ReleaseCookieJar(jar)
+
+			uri := fasthttp.AcquireURI()
+			defer fasthttp.ReleaseURI(uri)
+			require.NoError(t, uri.Parse(nil, []byte("http://evil.example/")))
+
+			c := fasthttp.AcquireCookie()
+			defer fasthttp.ReleaseCookie(c)
+			c.SetKey("sid")
+			c.SetValue("123")
+			c.SetDomain(domain)
+
+			jar.Set(uri, c)
+			require.Empty(t, jar.Get(uri))
+		})
+	}
+}

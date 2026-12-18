@@ -1275,7 +1275,10 @@ func namesRelated(a, b string) bool {
 // cookies under shared suffixes or allowing IP suffix matching across
 // unrelated hosts.
 func acceptCookieDomain(host, domain string) cookieDomainAcceptance {
-	if strings.HasSuffix(domain, ".") {
+	if trimmed, ok := strings.CutSuffix(domain, "."); ok {
+		if trimmed == "" || !domainMatch(strings.TrimSuffix(host, "."), trimmed) {
+			return cookieDomainAcceptance{}
+		}
 		return cookieDomainAcceptance{domain: host, isHostOnly: true, isOk: true}
 	}
 
