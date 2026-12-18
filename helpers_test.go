@@ -2094,3 +2094,13 @@ func Benchmark_bothFramingFields(b *testing.B) {
 		})
 	}
 }
+
+func Test_Accepts_PreservesAcceptHeaderCase(t *testing.T) {
+	t.Parallel()
+	app := New()
+	app.Get("/", func(c Ctx) error {
+		_ = c.Accepts("text/html")
+		return c.SendString(c.Get(HeaderAccept))
+	})
+	apptest.ExpectBody(t, app, apptest.Req(MethodGet, "/", apptest.WithHeader(HeaderAccept, "text/html; Level=1")), StatusOK, "text/html; Level=1")
+}
