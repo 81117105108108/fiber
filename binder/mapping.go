@@ -715,15 +715,17 @@ func buildFieldInfo(t reflect.Type, aliasTag string) fieldInfo {
 
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
-		if !isExported(&f) {
-			continue
-		}
 		fieldType := unwrapType(f.Type)
 		name := fieldName(&f, aliasTag)
 
 		if f.Anonymous && fieldType.Kind() == reflect.Struct {
-			info.embedded[name] = fieldType
+			if isExported(&f) {
+				info.embedded[name] = fieldType
+			}
 			info.collectPromoted(fieldType, aliasTag, 1, map[reflect.Type]struct{}{t: {}})
+			continue
+		}
+		if !isExported(&f) {
 			continue
 		}
 
@@ -789,14 +791,14 @@ func (info *fieldInfo) collectPromoted(t reflect.Type, aliasTag string, depth in
 
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
-		if !isExported(&f) {
-			continue
-		}
 		fieldType := unwrapType(f.Type)
 		name := fieldName(&f, aliasTag)
 
 		if f.Anonymous && fieldType.Kind() == reflect.Struct {
 			info.collectPromoted(fieldType, aliasTag, depth+1, visited)
+			continue
+		}
+		if !isExported(&f) {
 			continue
 		}
 

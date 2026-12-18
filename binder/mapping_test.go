@@ -1451,3 +1451,18 @@ func Test_FormBinder_NestedElementBytes(t *testing.T) {
 		require.Len(t, out.Cart.Items, maxSliceIndex+1)
 	})
 }
+
+func Test_EqualFieldType_UnexportedEmbeddedStruct(t *testing.T) {
+	t.Parallel()
+	type inner struct {
+		Tags []string `query:"tags"`
+	}
+	type Outer struct {
+		inner
+	}
+	var out Outer
+	require.True(t, equalFieldType(&out, reflect.Slice, "tags", "query"))
+
+	var left DiamondLeft
+	require.True(t, equalFieldType(&left, reflect.Slice, "tags", "query"))
+}
