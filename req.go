@@ -571,7 +571,7 @@ func (r *DefaultReq) FormValue(key string, defaultValue ...string) string {
 			return defaultString("", defaultValue)
 		}
 		if vals := mf.Value[key]; len(vals) > 0 {
-			return vals[0]
+			return defaultString(vals[0], defaultValue)
 		}
 		return defaultString("", defaultValue)
 	}

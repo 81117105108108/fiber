@@ -11688,3 +11688,16 @@ func Benchmark_Ctx_GetRouteURL(b *testing.B) {
 	require.NoError(b, err)
 	require.Equal(b, "/user/fiber", location)
 }
+
+func Test_FormValue_EmptyMultipartUsesDefault(t *testing.T) {
+	t.Parallel()
+	app := New()
+	app.Post("/", func(c Ctx) error {
+		return c.SendString(c.FormValue("name", "fallback"))
+	})
+	const boundary = "b123"
+	body := "--" + boundary + "\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\n\r\n--" + boundary + "--\r\n"
+	req := httptest.NewRequest(MethodPost, "/", strings.NewReader(body))
+	req.Header.Set(HeaderContentType, "multipart/form-data; boundary="+boundary)
+	apptest.ExpectBody(t, app, req, StatusOK, "fallback")
+}
