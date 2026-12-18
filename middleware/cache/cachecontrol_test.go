@@ -70,3 +70,15 @@ func Test_parseResponseCacheControl_SmallestLifetimeCounts(t *testing.T) {
 		})
 	}
 }
+
+func Test_ParseRequestCacheControl_InvalidMaxStale(t *testing.T) {
+	t.Parallel()
+	for _, header := range []string{`max-stale=""`, `max-stale=`, `max-stale=abc`} {
+		d := parseRequestCacheControl([]byte(header))
+		require.False(t, d.maxStaleSet, "header=%q", header)
+		require.False(t, d.maxStaleAny, "header=%q", header)
+	}
+	d := parseRequestCacheControl([]byte("max-stale, max-stale=abc"))
+	require.True(t, d.maxStaleSet)
+	require.True(t, d.maxStaleAny)
+}

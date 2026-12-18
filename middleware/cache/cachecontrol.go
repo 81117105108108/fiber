@@ -183,12 +183,13 @@ func parseRequestCacheControl(cc []byte) requestCacheDirectives {
 				directives.maxAge = sec
 			}
 		case utils.EqualFold(utils.UnsafeString(key), "max-stale"):
-			directives.maxStaleSet = true
-			directives.maxStaleAny = len(value) == 0
-			if !directives.maxStaleAny {
-				if sec, ok := parseUintDirective(value); ok {
-					directives.maxStale = sec
-				}
+			if value == nil {
+				directives.maxStaleSet = true
+				directives.maxStaleAny = true
+			} else if sec, ok := parseUintDirective(value); ok {
+				directives.maxStaleSet = true
+				directives.maxStaleAny = false
+				directives.maxStale = sec
 			}
 		case utils.EqualFold(utils.UnsafeString(key), "min-fresh"):
 			if sec, ok := parseUintDirective(value); ok {
