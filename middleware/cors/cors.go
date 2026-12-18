@@ -81,6 +81,9 @@ func isOriginSerializedOrNull(originHeaderRaw string) (isSerialized, isNull bool
 	if originHeaderRaw == "null" {
 		return false, true
 	}
+	if strings.HasSuffix(originHeaderRaw, "/") {
+		return false, false
+	}
 
 	_, originIsSerialized := originpkg.Normalize(originHeaderRaw, corsSchemes)
 	return originIsSerialized, false

@@ -413,3 +413,14 @@ func Test_InternationalizedHost(t *testing.T) {
 		require.Equal(t, want, list.Contains(origin), origin)
 	}
 }
+
+func Test_Normalize_RejectsEmptySchemeAndEmptyQueryOrFragment(t *testing.T) {
+	t.Parallel()
+	for _, raw := range []string{"//example.com", "https://example.com?", "https://example.com#"} {
+		for _, policy := range []SchemePolicy{AnyScheme, WebSchemesOnly} {
+			got, ok := Normalize(raw, policy)
+			require.False(t, ok, "Normalize(%q, %v)", raw, policy)
+			require.Empty(t, got)
+		}
+	}
+}

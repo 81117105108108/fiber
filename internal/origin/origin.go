@@ -64,7 +64,7 @@ func Normalize(raw string, policy SchemePolicy) (string, bool) {
 		return "", false
 	}
 
-	if policy == WebSchemesOnly && parsed.Scheme != schemeHTTP && parsed.Scheme != schemeHTTPS {
+	if parsed.Scheme == "" || (policy == WebSchemesOnly && parsed.Scheme != schemeHTTP && parsed.Scheme != schemeHTTPS) {
 		return "", false
 	}
 
@@ -76,7 +76,9 @@ func Normalize(raw string, policy SchemePolicy) (string, bool) {
 		parsed.Host == "" ||
 		(parsed.Path != "" && parsed.Path != "/") ||
 		parsed.RawQuery != "" ||
-		parsed.Fragment != "" {
+		parsed.ForceQuery ||
+		parsed.Fragment != "" ||
+		strings.IndexByte(raw, '#') >= 0 {
 		return "", false
 	}
 

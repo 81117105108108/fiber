@@ -1163,3 +1163,18 @@ func Test_CORS_VaryDoesNotShareFieldsWithCustomCtx(t *testing.T) {
 		fiber.HeaderOrigin,
 	}, varyPreflightPrivate)
 }
+
+func Test_CORS_RejectsProtocolRelativeTrailingSlashAndEmptyQueryFragment(t *testing.T) {
+	t.Parallel()
+	for _, origin := range []string{"//example.com", "https://example.com/", "https://example.com?", "https://example.com#"} {
+		t.Run(origin, func(t *testing.T) {
+			t.Parallel()
+			app := fiber.New()
+			app.Use("/", New(Config{AllowOriginsFunc: func(string) bool { return true }}))
+			app.All("/", func(c fiber.Ctx) error { return c.SendStatus(fiber.StatusOK) })
+			ctx := corsTestRequest(app.Handler(), fiber.MethodGet, origin)
+			require.Empty(t, corsTestAllowOrigin(ctx))
+		})
+	}
+	require.Panics(t, func() { New(Config{AllowOrigins: []string{"//example.com"}}) })
+}
