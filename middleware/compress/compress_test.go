@@ -852,3 +852,37 @@ func Test_Compress_Cache_Control_No_Transform(t *testing.T) {
 		}
 	}
 }
+
+func Test_Compress_NonCanonicalHeaders(t *testing.T) {
+	t.Parallel()
+	t.Run("no-transform on non-canonical response header", func(t *testing.T) {
+		t.Parallel()
+		app := fiber.New()
+		app.Use(New())
+		app.Get("/", func(c fiber.Ctx) error {
+			c.Response().Header.DisableNormalizing()
+			c.Response().Header.Set("cache-control", "no-transform")
+			return c.SendString(strings.Repeat("hello world ", 100))
+		})
+		resp := apptest.Do(t, app, apptest.Req(fiber.MethodGet, "/", apptest.WithHeader(fiber.HeaderAcceptEncoding, "gzip")))
+		require.Empty(t, resp.Header.Get(fiber.HeaderContentEncoding))
+	})
+
+	t.Run("lowercase vary does not duplicate Vary: Accept-Encoding", func(t *testing.T) {
+		t.Parallel()
+		app := fiber.New(fiber.Config{DisableHeaderNormalizing: true})
+		app.Use(New())
+		app.Get("/compressed", func(c fiber.Ctx) error {
+			c.Set("vary", "*")
+			return c.SendString(strings.Repeat("hello world ", 100))
+		})
+		app.Get("/skipped", func(c fiber.Ctx) error {
+			c.Set("vary", "*")
+			return c.SendString("hello")
+		})
+		resp1 := apptest.Do(t, app, apptest.Req(fiber.MethodGet, "/compressed", apptest.WithHeader(fiber.HeaderAcceptEncoding, "gzip")))
+		require.Len(t, resp1.Header.Values(fiber.HeaderVary), 1)
+		resp2 := apptest.Do(t, app, "/skipped")
+		require.Len(t, resp2.Header.Values(fiber.HeaderVary), 1)
+	})
+}

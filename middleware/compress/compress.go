@@ -49,7 +49,7 @@ func shouldSkip(c fiber.Ctx) bool {
 func hasResponseNoTransform(c fiber.Ctx) bool {
 	respHeader := &c.Response().Header
 	// Lines, not a First gate: an empty first line in a fresh slot peeks as nil and hid the rest.
-	for _, line := range fieldname.Lines(respHeader, fiber.HeaderCacheControl, headerlookup.Canonical(c)) {
+	for _, line := range fieldname.Lines(respHeader, fiber.HeaderCacheControl, headerlookup.Canonical(c) && fieldname.Canonical(respHeader)) {
 		for member := range headerlist.AllQuotedPairs(utils.UnsafeString(line)) {
 			if utils.EqualFold(member, "no-transform") {
 				return true
@@ -60,8 +60,10 @@ func hasResponseNoTransform(c fiber.Ctx) bool {
 }
 
 func appendVaryAcceptEncoding(c fiber.Ctx) {
+	respHeader := &c.Response().Header
+	canonical := headerlookup.Canonical(c) && fieldname.Canonical(respHeader)
 	// Several Vary lines are one list (RFC 9110 §5.3), and c.Set keeps only one line.
-	vary := utils.UnsafeString(headerlist.Join(c.Response().Header.PeekAll(fiber.HeaderVary)))
+	vary := utils.UnsafeString(headerlist.Join(fieldname.Lines(respHeader, fiber.HeaderVary, canonical)))
 	if vary == "" {
 		c.Set(fiber.HeaderVary, fiber.HeaderAcceptEncoding)
 		return
@@ -69,7 +71,9 @@ func appendVaryAcceptEncoding(c fiber.Ctx) {
 	if headerlist.ContainsFold(vary, "*") || headerlist.ContainsFold(vary, fiber.HeaderAcceptEncoding) {
 		return
 	}
-	c.Set(fiber.HeaderVary, vary+", "+fiber.HeaderAcceptEncoding)
+	combined := vary + ", " + fiber.HeaderAcceptEncoding
+	fieldname.Del(respHeader, fiber.HeaderVary, canonical)
+	c.Set(fiber.HeaderVary, combined)
 }
 
 // New creates a new middleware handler
@@ -245,7 +249,8 @@ func compressWith(c fiber.Ctx, compressor fasthttp.RequestHandler, encoding stri
 	// The compressor merges Accept-Encoding into the first Vary line byte for
 	// byte; the handler's lines go back as one list.
 	respHeader := &c.Response().Header
-	vary := string(headerlist.Join(respHeader.PeekAll(fiber.HeaderVary)))
+	canonical := headerlookup.Canonical(c) && fieldname.Canonical(respHeader)
+	vary := string(headerlist.Join(fieldname.Lines(respHeader, fiber.HeaderVary, canonical)))
 
 	header.Set(fiber.HeaderAcceptEncoding, encoding)
 	compressor(c.RequestCtx())
@@ -261,6 +266,7 @@ func compressWith(c fiber.Ctx, compressor fasthttp.RequestHandler, encoding stri
 		}
 	}
 	if vary != "" {
+		fieldname.Del(respHeader, fiber.HeaderVary, canonical)
 		respHeader.Set(fiber.HeaderVary, vary)
 	}
 }
