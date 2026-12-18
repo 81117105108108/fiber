@@ -3234,3 +3234,33 @@ func Test_Bind_BodyBytes_CustomCtx(t *testing.T) {
 		})
 	}
 }
+
+func Test_Bind_All_SourcePanicRestoresValidation(t *testing.T) {
+	t.Parallel()
+	type payload struct {
+		Name string `json:"name" query:"name" validate:"required"`
+	}
+	app := New(Config{
+		StructValidator: &structValidator{},
+		JSONDecoder: func([]byte, any) error {
+			panic("boom")
+		},
+	})
+	ctx := apptest.Ctx(t, app)
+	ctx.Request().Header.SetMethod(MethodPost)
+	ctx.Request().Header.SetContentType(MIMEApplicationJSON)
+	ctx.Request().SetBodyString(`{"name":"a"}`)
+	ctx.Request().URI().SetQueryString("other=b")
+
+	var out payload
+	func() {
+		defer func() {
+			require.NotNil(t, recover())
+		}()
+		err := ctx.Bind().All(&out)
+		require.NoError(t, err)
+	}()
+
+	require.False(t, ctx.Bind().ValidationSkipped())
+	require.Error(t, ctx.Bind().Query(&out))
+}
