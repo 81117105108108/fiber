@@ -1,6 +1,7 @@
 package retry
 
 import (
+	"math"
 	"testing"
 	"time"
 
@@ -51,4 +52,10 @@ func TestNewExponentialBackoff_Config(t *testing.T) {
 	backoff := NewExponentialBackoff(Config{InitialInterval: 4 * time.Second})
 	require.Equal(t, 4*time.Second, backoff.InitialInterval)
 	require.Equal(t, 4*time.Second, backoff.currentInterval)
+}
+
+func Test_ConfigDefault_NaNAndInfMultiplier(t *testing.T) {
+	t.Parallel()
+	require.Equal(t, DefaultConfig, configDefault(Config{InitialInterval: -1, MaxBackoffTime: -1, Multiplier: math.NaN()}))
+	require.Equal(t, DefaultConfig, configDefault(Config{Multiplier: math.Inf(1)}))
 }

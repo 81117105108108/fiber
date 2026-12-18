@@ -1,6 +1,7 @@
 package retry
 
 import (
+	"math"
 	"time"
 )
 
@@ -49,13 +50,13 @@ func configDefault(config ...Config) Config {
 		return DefaultConfig
 	}
 	cfg := config[0]
-	if cfg.InitialInterval == 0 {
+	if cfg.InitialInterval <= 0 {
 		cfg.InitialInterval = DefaultConfig.InitialInterval
 	}
-	if cfg.MaxBackoffTime == 0 {
+	if cfg.MaxBackoffTime <= 0 {
 		cfg.MaxBackoffTime = DefaultConfig.MaxBackoffTime
 	}
-	if cfg.Multiplier <= 0 {
+	if !(cfg.Multiplier > 0) || math.IsInf(cfg.Multiplier, 0) {
 		cfg.Multiplier = DefaultConfig.Multiplier
 	}
 	if cfg.MaxRetryCount <= 0 {

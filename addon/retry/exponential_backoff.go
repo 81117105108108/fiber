@@ -2,6 +2,7 @@ package retry
 
 import (
 	"crypto/rand"
+	"math"
 	"math/big"
 	"time"
 )
@@ -53,7 +54,7 @@ func (e *ExponentialBackoff) withDefaults() ExponentialBackoff {
 	if eff.MaxBackoffTime <= 0 {
 		eff.MaxBackoffTime = DefaultConfig.MaxBackoffTime
 	}
-	if eff.Multiplier <= 0 {
+	if !(eff.Multiplier > 0) || math.IsInf(eff.Multiplier, 0) {
 		eff.Multiplier = DefaultConfig.Multiplier
 	}
 	if eff.MaxRetryCount <= 0 {
@@ -96,9 +97,14 @@ func (e *ExponentialBackoff) next(current time.Duration) (sleep, following time.
 		return e.MaxBackoffTime, e.MaxBackoffTime
 	}
 	t := current + (time.Duration(n.Int64()) * time.Millisecond)
-	following = time.Duration(float64(current) * e.Multiplier)
-	if t >= e.MaxBackoffTime {
+	if t >= e.MaxBackoffTime || t < current {
 		return e.MaxBackoffTime, e.MaxBackoffTime
+	}
+	nextFloat := float64(current) * e.Multiplier
+	if math.IsNaN(nextFloat) || nextFloat >= float64(e.MaxBackoffTime) {
+		following = e.MaxBackoffTime
+	} else {
+		following = time.Duration(nextFloat)
 	}
 	return t, following
 }

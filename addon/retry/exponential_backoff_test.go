@@ -310,3 +310,29 @@ func Test_ExponentialBackoff_Retry_UnsetInitialInterval(t *testing.T) {
 	require.Equal(t, 2, f.calls)
 	require.Equal(t, time.Microsecond, backoff.currentInterval)
 }
+
+func Test_ExponentialBackoff_NaNAndOverflow(t *testing.T) {
+	t.Parallel()
+	t.Run("NaN multiplier falls back to default", func(t *testing.T) {
+		t.Parallel()
+		eff := (&ExponentialBackoff{Multiplier: math.NaN()}).withDefaults()
+		require.InDelta(t, DefaultConfig.Multiplier, eff.Multiplier, 0)
+	})
+
+	t.Run("large multiplier clamps following to MaxBackoffTime", func(t *testing.T) {
+		t.Parallel()
+		eb := NewExponentialBackoff(Config{
+			InitialInterval: 10 * time.Millisecond,
+			MaxBackoffTime:  5 * time.Second,
+			Multiplier:      1e12,
+			MaxRetryCount:   4,
+		})
+		sleep, following := eb.next(eb.InitialInterval)
+		require.Positive(t, sleep)
+		require.Equal(t, eb.MaxBackoffTime, following)
+
+		sleep2, following2 := eb.next(following)
+		require.Equal(t, eb.MaxBackoffTime, sleep2)
+		require.Equal(t, eb.MaxBackoffTime, following2)
+	})
+}
