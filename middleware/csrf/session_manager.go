@@ -7,6 +7,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/log"
 	"github.com/gofiber/fiber/v3/middleware/session"
+	"github.com/gofiber/utils/v2"
 )
 
 type sessionManager struct {
@@ -102,7 +103,7 @@ func (m *sessionManager) setRaw(c fiber.Ctx, key string, raw []byte, exp time.Du
 			return token.Expiration
 		}
 		// the key is crucial in crsf and sometimes a reference to another value which can be reused later(pool/unsafe values concept), so a copy is made here
-		sess.Set(sessionKey, Token{Key: key, Raw: raw, Expiration: expires})
+		sess.Set(sessionKey, Token{Key: utils.CopyString(key), Raw: raw, Expiration: expires})
 	} else {
 		// Try to get the session from the store
 		storeSess, err := m.session.Get(c)
@@ -111,7 +112,7 @@ func (m *sessionManager) setRaw(c fiber.Ctx, key string, raw []byte, exp time.Du
 			return expires
 		}
 		defer storeSess.Release()
-		storeSess.Set(sessionKey, Token{Key: key, Raw: raw, Expiration: expires})
+		storeSess.Set(sessionKey, Token{Key: utils.CopyString(key), Raw: raw, Expiration: expires})
 		if err := storeSess.Save(); err != nil {
 			log.Warn("csrf: failed to save session: ", err)
 		}

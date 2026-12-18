@@ -2470,3 +2470,57 @@ func Test_CSRF_SessionModeWarnsOnceAboutAMiddlewareWhoseStoreHasACodec(t *testin
 	}
 	require.Equal(t, 1, strings.Count(buf.String(), "has a Codec"), buf.String())
 }
+
+func Test_CSRF_SessionRenewalCopiesUnsafeKey(t *testing.T) {
+	t.Parallel()
+	mw, store := session.NewWithStore()
+	app := fiber.New()
+	app.Use(mw)
+	app.Use(New(Config{Session: store, IdleTimeout: 60 * time.Millisecond}))
+	app.All("/", func(c fiber.Ctx) error {
+		c.Request().Header.SetCookie(ConfigDefault.CookieName, "mutated")
+		c.Request().Header.Set(HeaderName, "mutated")
+		return c.SendStatus(fiber.StatusOK)
+	})
+
+	resp1, err := app.Test(httptest.NewRequest(fiber.MethodGet, "/", http.NoBody))
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp1.StatusCode)
+	require.NoError(t, resp1.Body.Close())
+
+	var tokenCookie *http.Cookie
+	for _, ck := range resp1.Cookies() {
+		if ck.Name == ConfigDefault.CookieName {
+			tokenCookie = ck
+			break
+		}
+	}
+	require.NotNil(t, tokenCookie)
+	var sessCookie *http.Cookie
+	for _, ck := range resp1.Cookies() {
+		if ck.Name == "session_id" {
+			sessCookie = ck
+			break
+		}
+	}
+	require.NotNil(t, sessCookie)
+
+	time.Sleep(35 * time.Millisecond)
+
+	req2 := httptest.NewRequest(fiber.MethodGet, "/", http.NoBody)
+	req2.AddCookie(tokenCookie)
+	req2.AddCookie(sessCookie)
+	resp2, err := app.Test(req2)
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp2.StatusCode)
+	require.NoError(t, resp2.Body.Close())
+
+	req3 := httptest.NewRequest(fiber.MethodPost, "/", http.NoBody)
+	req3.AddCookie(tokenCookie)
+	req3.AddCookie(sessCookie)
+	req3.Header.Set(HeaderName, tokenCookie.Value)
+	resp3, err := app.Test(req3)
+	require.NoError(t, err)
+	require.Equal(t, fiber.StatusOK, resp3.StatusCode)
+	require.NoError(t, resp3.Body.Close())
+}
